@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ДНК Выравнивание — Динамическое Программирование</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg:        #0a0e1a;
+    --surface:   #111827;
+    --card:      #1a2236;
+    --border:    #1e3a5f;
+    --accent:    #00d4aa;
+    --accent2:   #7c3aed;
+    --accent3:   #f59e0b;
+    --danger:    #ef4444;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --match:     #00d4aa22;
+    --mismatch:  #ef444422;
+    --gap:       #7c3aed22;
+    --matchBdr:  #00d4aa;
+    --mismatchBdr: #ef4444;
+    --gapBdr:    #7c3aed;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 28px 32px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 100;
+    backdrop-filter: blur(8px);
+  }
+
+  .logo-helix {
+    width: 44px; height: 44px;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .logo-helix svg { width: 100%; height: 100%; }
+
+  .header-text h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.1rem;
+    color: var(--accent);
+    letter-spacing: .04em;
+  }
+  .header-text p {
+    font-size: .75rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .algo-badge {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    font-family: 'Space Mono', monospace;
+    font-size: .65rem;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .badge.nw  { border-color: var(--accent);  color: var(--accent);  }
+  .badge.sw  { border-color: var(--accent2); color: var(--accent2); }
+  .badge.lcs { border-color: var(--accent3); color: var(--accent3); }
+  .badge.ed  { border-color: var(--danger);  color: var(--danger);  }
+  .badge.active { color: #0a0e1a; }
+  .badge.nw.active  { background: var(--accent);  }
+  .badge.sw.active  { background: var(--accent2); }
+  .badge.lcs.active { background: var(--accent3); }
+  .badge.ed.active  { background: var(--danger);  }
+
+  /* ── LAYOUT ── */
+  main {
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+    display: grid;
+    gap: 22px;
+  }
+
+  .row { display: grid; gap: 22px; }
+  .row.two { grid-template-columns: 1fr 1fr; }
+  .row.three { grid-template-columns: 1fr 1fr 1fr; }
+
+  @media (max-width: 900px) {
+    .row.two, .row.three { grid-template-columns: 1fr; }
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 24px;
+  }
+  .card-title {
+    font-family: 'Space Mono', monospace;
+    font-size: .75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* ── INPUTS ── */
+  .seq-input-wrap {
+    position: relative;
+    margin-bottom: 14px;
+  }
+  .seq-label {
+    font-family: 'Space Mono', monospace;
+    font-size: .7rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+    display: block;
+  }
+  textarea, input[type=text] {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: .88rem;
+    padding: 10px 14px;
+    resize: vertical;
+    transition: border-color .2s;
+    letter-spacing: .06em;
+  }
+  textarea:focus, input:focus { outline: none; border-color: var(--accent); }
+  textarea { min-height: 72px; }
+
+  .seq-stats {
+    font-size: .68rem;
+    color: var(--muted);
+    margin-top: 4px;
+    font-family: 'Space Mono', monospace;
+  }
+  .seq-stats .val { color: var(--accent); }
+
+  /* ── SCORING ── */
+  .scoring-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .score-field label {
+    font-size: .65rem;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 4px;
+    font-family: 'Space Mono', monospace;
+  }
+  .score-field input[type=number] {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: .85rem;
+    padding: 7px 10px;
+  }
+
+  /* ── BUTTONS ── */
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+
+  .btn {
+    font-family: 'Space Mono', monospace;
+    font-size: .78rem;
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: 1px solid;
+    cursor: pointer;
+    transition: all .2s;
+    letter-spacing: .03em;
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #0a0e1a;
+    font-weight: 700;
+  }
+  .btn-primary:hover { filter: brightness(1.15); }
+  .btn-outline {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--muted);
+  }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger {
+    background: transparent;
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .btn-danger:hover { background: var(--danger); color: #fff; }
+
+  /* ── STATS BAR ── */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 12px;
+  }
+  .stat-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    text-align: center;
+    transition: border-color .3s;
+  }
+  .stat-box.glow-green  { border-color: var(--matchBdr);    box-shadow: 0 0 10px #00d4aa18; }
+  .stat-box.glow-red    { border-color: var(--mismatchBdr); box-shadow: 0 0 10px #ef444418; }
+  .stat-box.glow-purple { border-color: var(--gapBdr);      box-shadow: 0 0 10px #7c3aed18; }
+  .stat-box.glow-amber  { border-color: var(--accent3);     box-shadow: 0 0 10px #f59e0b18; }
+
+  .stat-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .stat-val.green  { color: var(--accent);  }
+  .stat-val.red    { color: var(--danger);  }
+  .stat-val.purple { color: var(--accent2); }
+  .stat-val.amber  { color: var(--accent3); }
+  .stat-lbl { font-size: .68rem; color: var(--muted); }
+
+  /* ── ALIGNMENT DISPLAY ── */
+  .alignment-wrap {
+    overflow-x: auto;
+    background: var(--surface);
+    border-radius: 10px;
+    padding: 18px 20px;
+    border: 1px solid var(--border);
+  }
+  .alignment-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .aln-label {
+    font-family: 'Space Mono', monospace;
+    font-size: .7rem;
+    color: var(--muted);
+    width: 26px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .aln-seq {
+    display: flex;
+    gap: 2px;
+    flex-wrap: nowrap;
+  }
+  .aln-mid {
+    display: flex;
+    gap: 2px;
+    flex-wrap: nowrap;
+    padding-left: 36px;
+    margin: 2px 0;
+  }
+  .nt {
+    font-family: 'Space Mono', monospace;
+    font-size: .78rem;
+    width: 18px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    flex-shrink: 0;
+    transition: transform .15s;
+  }
+  .nt:hover { transform: scale(1.25); z-index: 2; }
+  .nt.A { color: #4ade80; }
+  .nt.T { color: #f87171; }
+  .nt.G { color: #60a5fa; }
+  .nt.C { color: #fbbf24; }
+  .nt.gap { color: var(--muted); }
+  .nt.match    { background: var(--match);    border-color: var(--matchBdr); }
+  .nt.mismatch { background: var(--mismatch); border-color: var(--mismatchBdr); }
+  .nt.has-gap  { background: var(--gap);      border-color: var(--gapBdr); }
+
+  .mid-char {
+    font-family: 'Space Mono', monospace;
+    font-size: .78rem;
+    width: 18px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--matchBdr);
+    flex-shrink: 0;
+  }
+  .mid-char.mis { color: var(--danger); }
+  .mid-char.gap { color: var(--accent2); }
+
+  /* ── MATRIX ── */
+  .matrix-wrap {
+    overflow: auto;
+    max-height: 340px;
+    background: var(--surface);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .matrix-table {
+    border-collapse: separate;
+    border-spacing: 2px;
+    padding: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: .68rem;
+  }
+  .matrix-table th {
+    color: var(--muted);
+    text-align: center;
+    padding: 3px 6px;
+    min-width: 32px;
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+  }
+  .matrix-table td {
+    text-align: center;
+    padding: 3px 6px;
+    min-width: 32px;
+    border-radius: 4px;
+    transition: background .15s;
+    cursor: default;
+  }
+  .matrix-table td:hover { background: #ffffff12 !important; }
+  .cell-path { background: #00d4aa28 !important; color: var(--accent); font-weight: 700; }
+  .cell-hi   { background: #7c3aed22 !important; }
+
+  /* ── HISTOGRAM ── */
+  .hist-wrap {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 80px;
+    padding: 0 2px;
+  }
+  .hist-bar {
+    flex: 1;
+    border-radius: 3px 3px 0 0;
+    transition: height .4s ease, background .3s;
+    min-height: 2px;
+    position: relative;
+    cursor: pointer;
+  }
+  .hist-bar:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: 110%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #000;
+    color: var(--text);
+    font-size: .6rem;
+    padding: 3px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /* ── PROGRESS ── */
+  .progress-bar-wrap {
+    background: var(--surface);
+    border-radius: 100px;
+    height: 6px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 100px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width .5s ease;
+  }
+
+  /* ── INFO TOOLTIP ── */
+  .info-box {
+    background: var(--surface);
+    border-left: 3px solid var(--accent2);
+    border-radius: 0 8px 8px 0;
+    padding: 12px 16px;
+    font-size: .78rem;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-top: 12px;
+  }
+  .info-box strong { color: var(--text); }
+
+  /* ── HISTORY ── */
+  .history-list { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
+  .hist-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: 'Space Mono', monospace;
+    font-size: .68rem;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+    cursor: pointer;
+    transition: border-color .2s;
+  }
+  .hist-item:hover { border-color: var(--accent); }
+  .hist-item .hi-seqs { color: var(--accent); }
+  .hist-item .hi-score { color: var(--accent3); }
+
+  /* ── GC CONTENT CHART ── */
+  .gc-chart {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .gc-ring {
+    position: relative;
+    width: 70px;
+    height: 70px;
+    flex-shrink: 0;
+  }
+  .gc-ring svg { transform: rotate(-90deg); }
+  .gc-ring .gc-label {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'Space Mono', monospace;
+    font-size: .68rem;
+    color: var(--text);
+    text-align: center;
+    line-height: 1.2;
+    pointer-events: none;
+  }
+  .gc-info { font-size: .72rem; color: var(--muted); line-height: 1.9; }
+  .gc-info span { color: var(--text); font-family: 'Space Mono', monospace; }
+
+  /* ── LOGO ANIMATION ── */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+    font-size: .8rem;
+  }
+  .empty-state .big { font-size: 2rem; margin-bottom: 8px; }
+
+  /* ── SECTION DIVIDER ── */
+  .section-title {
+    font-family: 'Space Mono', monospace;
+    font-size: .7rem;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    padding: 6px 0 2px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: .8rem;
+    padding: 8px 12px;
+    cursor: pointer;
+    width: 100%;
+  }
+  select:focus { outline: none; border-color: var(--accent); }
+
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: .68rem; color: var(--muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; border: 1px solid; }
+
+  .tabs { display: flex; gap: 2px; margin-bottom: 14px; }
+  .tab-btn {
+    font-family: 'Space Mono', monospace;
+    font-size: .68rem;
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .tab-btn.active { background: var(--card); border-color: var(--accent); color: var(--accent); }
+
+  .similarity-ring-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-helix">
+    <svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 6 Q22 14 36 6" stroke="#00d4aa" stroke-width="2" fill="none"/>
+      <path d="M8 18 Q22 26 36 18" stroke="#7c3aed" stroke-width="2" fill="none"/>
+      <path d="M8 30 Q22 38 36 30" stroke="#00d4aa" stroke-width="2" fill="none"/>
+      <line x1="8" y1="6" x2="8" y2="30" stroke="#1e3a5f" stroke-width="1.5"/>
+      <line x1="36" y1="6" x2="36" y2="30" stroke="#1e3a5f" stroke-width="1.5"/>
+      <line x1="15" y1="9" x2="15" y2="15" stroke="#00d4aa66" stroke-width="1" stroke-dasharray="2 1"/>
+      <line x1="22" y1="11" x2="22" y2="17" stroke="#00d4aa66" stroke-width="1" stroke-dasharray="2 1"/>
+      <line x1="29" y1="9" x2="29" y2="15" stroke="#00d4aa66" stroke-width="1" stroke-dasharray="2 1"/>
+      <circle cx="8" cy="6" r="2.5" fill="#00d4aa"/>
+      <circle cx="36" cy="6" r="2.5" fill="#7c3aed"/>
+      <circle cx="8" cy="30" r="2.5" fill="#7c3aed"/>
+      <circle cx="36" cy="30" r="2.5" fill="#00d4aa"/>
+    </svg>
+  </div>
+  <div class="header-text">
+    <h1>DNA ALIGNMENT LAB</h1>
+    <p>Динамическое программирование · Генетические последовательности</p>
+  </div>
+  <div class="algo-badge">
+    <span class="badge nw active" onclick="setAlgo('nw',this)">Needleman-Wunsch</span>
+    <span class="badge sw" onclick="setAlgo('sw',this)">Smith-Waterman</span>
+    <span class="badge lcs" onclick="setAlgo('lcs',this)">LCS</span>
+    <span class="badge ed" onclick="setAlgo('ed',this)">Edit Distance</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- ROW 1: Input + Scoring + Controls -->
+  <div class="row two">
+
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Последовательности ДНК</div>
+
+      <div class="seq-input-wrap">
+        <span class="seq-label">Seq A</span>
+        <textarea id="seqA" placeholder="ATCGATCG..." oninput="onSeqChange()" spellcheck="false">ATCGTAGCTAGCTA</textarea>
+        <div class="seq-stats" id="statsA">Длина: <span class="val">0</span> · GC: <span class="val">0%</span></div>
+      </div>
+
+      <div class="seq-input-wrap">
+        <span class="seq-label">Seq B</span>
+        <textarea id="seqB" placeholder="TAGCATCG..." oninput="onSeqChange()" spellcheck="false">ATCGAAGCTAGCCA</textarea>
+        <div class="seq-stats" id="statsB">Длина: <span class="val">0</span> · GC: <span class="val">0%</span></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="run()">▶ Выровнять</button>
+        <button class="btn btn-outline" onclick="generateRandom()">⚄ Случайные</button>
+        <button class="btn btn-outline" onclick="loadPreset()">📂 Пресет</button>
+        <button class="btn btn-danger" onclick="clearAll()">✕ Сброс</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot" style="background:var(--accent2)"></span>Параметры алгоритма</div>
+
+      <div class="section-title" id="algo-section-label">Needleman-Wunsch · Глобальное выравнивание</div>
+
+      <div class="scoring-grid">
+        <div class="score-field">
+          <label>Совпадение</label>
+          <input type="number" id="matchScore" value="2">
+        </div>
+        <div class="score-field">
+          <label>Несовпадение</label>
+          <input type="number" id="mismatchScore" value="-1">
+        </div>
+        <div class="score-field">
+          <label>Штраф за пробел</label>
+          <input type="number" id="gapScore" value="-2">
+        </div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <label class="seq-label">Матрица замен</label>
+        <select id="substMatrix" onchange="loadSubstMatrix()">
+          <option value="identity">Единичная (Identity)</option>
+          <option value="dnafull">DNAFULL</option>
+          <option value="custom">Пользовательская</option>
+        </select>
+      </div>
+
+      <div class="info-box" id="algo-info">
+        <strong>Needleman-Wunsch</strong> — алгоритм глобального выравнивания двух последовательностей.
+        Заполняет матрицу оценок и находит оптимальный путь с помощью обратного прослеживания (traceback).
+        Сложность: <strong>O(m·n)</strong> по времени и памяти.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ROW 2: Stats Bar -->
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-box"><div class="stat-val green" id="sv-score">—</div><div class="stat-lbl">Общий счёт</div></div>
+    <div class="stat-box glow-green"><div class="stat-val green" id="sv-matches">—</div><div class="stat-lbl">Совпадения</div></div>
+    <div class="stat-box glow-red"><div class="stat-val red" id="sv-mismatches">—</div><div class="stat-lbl">Несовпадения</div></div>
+    <div class="stat-box glow-purple"><div class="stat-val purple" id="sv-gaps">—</div><div class="stat-lbl">Пробелы</div></div>
+    <div class="stat-box glow-amber"><div class="stat-val amber" id="sv-identity">—</div><div class="stat-lbl">Идентичность %</div></div>
+    <div class="stat-box"><div class="stat-val" id="sv-length" style="color:var(--accent3)">—</div><div class="stat-lbl">Длина выравн.</div></div>
+  </div>
+
+  <!-- ROW 3: Alignment + GC Content -->
+  <div class="row two">
+
+    <div class="card">
+      <div class="card-title"><span class="dot"></span>Результат выравнивания</div>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('visual',this)">Визуальный</button>
+        <button class="tab-btn" onclick="switchTab('text',this)">Текстовый</button>
+        <button class="tab-btn" onclick="switchTab('fasta',this)">FASTA</button>
+      </div>
+      <div id="tab-visual">
+        <div class="alignment-wrap" id="alnDisplay">
+          <div class="empty-state"><div class="big">🧬</div>Запустите выравнивание для просмотра результата</div>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--match);border-color:var(--matchBdr)"></div>Совпадение</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--mismatch);border-color:var(--mismatchBdr)"></div>Несовпадение</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--gap);border-color:var(--gapBdr)"></div>Пробел</div>
+        </div>
+      </div>
+      <div id="tab-text" style="display:none">
+        <pre id="alnText" style="font-family:'Space Mono',monospace;font-size:.72rem;color:var(--muted);white-space:pre-wrap;background:var(--surface);padding:14px;border-radius:8px;min-height:80px;"></pre>
+      </div>
+      <div id="tab-fasta" style="display:none">
+        <pre id="alnFasta" style="font-family:'Space Mono',monospace;font-size:.72rem;color:var(--accent);white-space:pre-wrap;background:var(--surface);padding:14px;border-radius:8px;min-height:80px;"></pre>
+        <button class="btn btn-outline" onclick="copyFasta()" style="margin-top:8px;font-size:.7rem">📋 Копировать FASTA</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot" style="background:var(--accent3)"></span>Анализ состава</div>
+
+      <div class="section-title">GC-состав последовательностей</div>
+      <div class="gc-chart">
+        <div class="gc-ring" id="gcRingA">
+          <svg viewBox="0 0 70 70" width="70" height="70">
+            <circle cx="35" cy="35" r="28" stroke="#1e3a5f" stroke-width="7" fill="none"/>
+            <circle cx="35" cy="35" r="28" stroke="#00d4aa" stroke-width="7" fill="none"
+              stroke-dasharray="0 176" id="gcCircleA" stroke-linecap="round"/>
+          </svg>
+          <div class="gc-label"><span id="gcPctA">—</span><br><span style="color:var(--muted);font-size:.55rem">Seq A</span></div>
+        </div>
+        <div class="gc-ring" id="gcRingB">
+          <svg viewBox="0 0 70 70" width="70" height="70">
+            <circle cx="35" cy="35" r="28" stroke="#1e3a5f" stroke-width="7" fill="none"/>
+            <circle cx="35" cy="35" r="28" stroke="#7c3aed" stroke-width="7" fill="none"
+              stroke-dasharray="0 176" id="gcCircleB" stroke-linecap="round"/>
+          </svg>
+          <div class="gc-label"><span id="gcPctB">—</span><br><span style="color:var(--muted);font-size:.55rem">Seq B</span></div>
+        </div>
+        <div class="gc-info" id="gcInfo">
+          — Введите последовательности
+        </div>
+      </div>
+
+      <div class="section-title" style="margin-top:18px;">Нуклеотидное распределение</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px" id="nt-dist">
+        <div>
+          <div style="font-size:.65rem;color:var(--muted);margin-bottom:4px;font-family:'Space Mono'">Seq A</div>
+          <div id="ntDistA"></div>
+        </div>
+        <div>
+          <div style="font-size:.65rem;color:var(--muted);margin-bottom:4px;font-family:'Space Mono'">Seq B</div>
+          <div id="ntDistB"></div>
+        </div>
+      </div>
+
+      <div class="section-title" style="margin-top:18px;">Сходство по позициям</div>
+      <div class="hist-wrap" id="posHist">
+        <div class="empty-state" style="width:100%;font-size:.7rem;padding:10px">нет данных</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ROW 4: Matrix + History -->
+  <div class="row two">
+
+    <div class="card">
+      <div class="card-title"><span class="dot" style="background:var(--accent2)"></span>Матрица DP</div>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
+        <label class="seq-label" style="margin:0">Показать:</label>
+        <select id="matrixView" style="width:auto;padding:5px 10px" onchange="renderMatrix()">
+          <option value="score">Матрица оценок</option>
+          <option value="direction">Направления</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:5px;font-size:.7rem;color:var(--muted);cursor:pointer">
+          <input type="checkbox" id="showPath" onchange="renderMatrix()" checked> Путь
+        </label>
+      </div>
+      <div class="matrix-wrap" id="matrixWrap">
+        <div class="empty-state">матрица появится после запуска</div>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressFill" style="width:0%"></div></div>
+      <div style="font-size:.65rem;color:var(--muted);margin-top:4px;font-family:'Space Mono'" id="progressLabel">Готов к запуску</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="dot" style="background:var(--accent3)"></span>История сравнений</div>
+
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <button class="btn btn-outline" style="font-size:.68rem;padding:6px 12px" onclick="exportHistory()">⬇ Экспорт CSV</button>
+        <button class="btn btn-danger" style="font-size:.68rem;padding:6px 12px" onclick="clearHistory()">✕ Очистить</button>
+      </div>
+
+      <div class="history-list" id="historyList">
+        <div class="empty-state" style="padding:20px">История пуста</div>
+      </div>
+
+      <div class="section-title" style="margin-top:16px;">Статистика сессии</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="stat-box" style="padding:10px">
+          <div class="stat-val green" style="font-size:1.2rem" id="sess-runs">0</div>
+          <div class="stat-lbl">Запусков</div>
+        </div>
+        <div class="stat-box" style="padding:10px">
+          <div class="stat-val amber" style="font-size:1.2rem" id="sess-best">—</div>
+          <div class="stat-lbl">Лучший счёт</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ROW 5: Dotplot -->
+  <div class="card">
+    <div class="card-title"><span class="dot"></span>Dot-Plot — визуализация совпадений</div>
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;flex-wrap:wrap">
+      <label style="font-size:.7rem;color:var(--muted);display:flex;align-items:center;gap:6px">
+        Окно: <input type="number" id="dotWindow" value="1" min="1" max="10" style="width:50px;padding:4px 8px"> нуклеотидов
+      </label>
+      <label style="font-size:.7rem;color:var(--muted);display:flex;align-items:center;gap:6px">
+        Порог: <input type="number" id="dotThresh" value="1" min="1" max="10" style="width:50px;padding:4px 8px"> совпадений
+      </label>
+      <button class="btn btn-outline" style="font-size:.7rem;padding:6px 12px" onclick="renderDotplot()">Обновить</button>
+    </div>
+    <canvas id="dotCanvas" style="border-radius:8px;display:block;max-width:100%;cursor:crosshair"></canvas>
+    <div style="font-size:.65rem;color:var(--muted);margin-top:6px;font-family:'Space Mono'" id="dotInfo">Диагонали = совпадающие регионы · Точки = совпадения нуклеотидов</div>
+  </div>
+
+</main>
+
+<script>
+/* ============================================================
+   STATE
+   ============================================================ */
+let currentAlgo = 'nw';
+let dpMatrix = [];
+let dpPath = [];
+let alnA = '', alnB = '', alnMid = '';
+let history = [];
+let sessionRuns = 0;
+let sessionBest = -Infinity;
+let activeTab = 'visual';
+
+const PRESETS = [
+  { a: 'ATCGTAGCTAGCTA', b: 'ATCGAAGCTAGCCA', label: 'Небольшая мутация' },
+  { a: 'GATTACA', b: 'GCATGCU', label: 'Классический пример' },
+  { a: 'ACGTACGTACGT', b: 'ACGT----ACGT', label: 'Делеция' },
+  { a: 'AAGCTTAAGCTT', b: 'AAGCTTCAGCTT', label: 'Замена сайта' },
+];
+let presetIdx = 0;
+
+/* ============================================================
+   ALGO SWITCHER
+   ============================================================ */
+function setAlgo(algo, el) {
+  currentAlgo = algo;
+  document.querySelectorAll('.badge').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+
+  const labels = {
+    nw: ['Needleman-Wunsch · Глобальное выравнивание',
+      '<strong>Needleman-Wunsch</strong> — глобальное выравнивание. Оптимален для последовательностей схожей длины. Сложность: <strong>O(m·n)</strong>.'],
+    sw: ['Smith-Waterman · Локальное выравнивание',
+      '<strong>Smith-Waterman</strong> — находит наиболее похожий подрегион. Нули вместо отрицательных значений. Оптимален для доменов. Сложность: <strong>O(m·n)</strong>.'],
+    lcs: ['LCS · Наибольшая общая подпоследовательность',
+      '<strong>LCS</strong> — находит самую длинную общую подпоследовательность без пробелов. Основа для diff-инструментов. Сложность: <strong>O(m·n)</strong>.'],
+    ed: ['Edit Distance · Расстояние Левенштейна',
+      '<strong>Edit Distance</strong> — минимальное количество вставок, удалений и замен для превращения одной строки в другую. Сложность: <strong>O(m·n)</strong>.'],
+  };
+  document.getElementById('algo-section-label').textContent = labels[algo][0];
+  document.getElementById('algo-info').innerHTML = labels[algo][1];
+}
+
+/* ============================================================
+   SEQUENCE HELPERS
+   ============================================================ */
+function cleanSeq(s) { return s.toUpperCase().replace(/[^ATGC]/g,''); }
+function gcContent(s) {
+  if (!s.length) return 0;
+  return Math.round(100*(s.split('').filter(c=>c==='G'||c==='C').length)/s.length);
+}
+function ntFreq(s) {
+  const f={A:0,T:0,G:0,C:0};
+  for(const c of s) if(f[c]!==undefined) f[c]++;
+  return f;
+}
+
+function onSeqChange() {
+  updateSeqStats();
+  renderGCRings();
+  renderNtDist();
+}
+
+function updateSeqStats() {
+  const a = cleanSeq(document.getElementById('seqA').value);
+  const b = cleanSeq(document.getElementById('seqB').value);
+  document.getElementById('statsA').innerHTML =
+    `Длина: <span class="val">${a.length}</span> · GC: <span class="val">${gcContent(a)}%</span>`;
+  document.getElementById('statsB').innerHTML =
+    `Длина: <span class="val">${b.length}</span> · GC: <span class="val">${gcContent(b)}%</span>`;
+}
+
+function renderGCRings() {
+  const a = cleanSeq(document.getElementById('seqA').value);
+  const b = cleanSeq(document.getElementById('seqB').value);
+  const gcA = gcContent(a), gcB = gcContent(b);
+  const circ = 2*Math.PI*28; // ~175.9
+  document.getElementById('gcPctA').textContent = a.length ? gcA+'%' : '—';
+  document.getElementById('gcPctB').textContent = b.length ? gcB+'%' : '—';
+  document.getElementById('gcCircleA').setAttribute('stroke-dasharray', `${circ*gcA/100} ${circ}`);
+  document.getElementById('gcCircleB').setAttribute('stroke-dasharray', `${circ*gcB/100} ${circ}`);
+  if(a.length && b.length){
+    document.getElementById('gcInfo').innerHTML =
+      `A&nbsp;&nbsp;<span>${gcA}%</span> GC<br>B&nbsp;&nbsp;<span>${gcB}%</span> GC<br>Δ&nbsp;&nbsp;<span>${Math.abs(gcA-gcB)}%</span>`;
+  }
+}
+
+function renderNtDist() {
+  const a = cleanSeq(document.getElementById('seqA').value);
+  const b = cleanSeq(document.getElementById('seqB').value);
+  document.getElementById('ntDistA').innerHTML = ntDistHTML(a);
+  document.getElementById('ntDistB').innerHTML = ntDistHTML(b);
+}
+
+function ntDistHTML(s) {
+  if(!s.length) return '<span style="color:var(--muted);font-size:.7rem">—</span>';
+  const f = ntFreq(s);
+  const colors = {A:'#4ade80',T:'#f87171',G:'#60a5fa',C:'#fbbf24'};
+  return ['A','T','G','C'].map(nt=>{
+    const pct = Math.round(100*f[nt]/s.length);
+    return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
+      <span style="font-family:'Space Mono';font-size:.65rem;color:${colors[nt]};width:10px">${nt}</span>
+      <div style="flex:1;height:6px;background:var(--surface);border-radius:3px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:${colors[nt]};border-radius:3px;transition:width .4s"></div>
+      </div>
+      <span style="font-family:'Space Mono';font-size:.62rem;color:var(--muted);width:26px;text-align:right">${pct}%</span>
+    </div>`;
+  }).join('');
+}
+
+/* ============================================================
+   ALGORITHMS
+   ============================================================ */
+function buildNW(a, b, match, mismatch, gap) {
+  const m=a.length, n=b.length;
+  const dp=Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i===0?j*gap:j===0?i*gap:0));
+  for(let i=0;i<=m;i++) dp[i][0]=i*gap;
+  for(let j=0;j<=n;j++) dp[0][j]=j*gap;
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){
+    const s=a[i-1]===b[j-1]?match:mismatch;
+    dp[i][j]=Math.max(dp[i-1][j-1]+s, dp[i-1][j]+gap, dp[i][j-1]+gap);
+  }
+  // traceback
+  let i=m,j=n, ra='',rb='',rm='';
+  const path=[[i,j]];
+  while(i>0||j>0){
+    const s=a[i-1]===b[j-1]?match:mismatch;
+    if(i>0&&j>0&&dp[i][j]===dp[i-1][j-1]+s){i--;j--;ra=a[i]+ra;rb=b[j]+rb;rm=(a[i]===b[j]?'|':':')+rm;}
+    else if(i>0&&dp[i][j]===dp[i-1][j]+gap){i--;ra=a[i]+ra;rb='-'+rb;rm=' '+rm;}
+    else{j--;ra='-'+ra;rb=b[j]+rb;rm=' '+rm;}
+    path.unshift([i,j]);
+  }
+  return {dp, path, ra, rb, rm, score:dp[m][n]};
+}
+
+function buildSW(a, b, match, mismatch, gap) {
+  const m=a.length, n=b.length;
+  const dp=Array.from({length:m+1},()=>new Array(n+1).fill(0));
+  let best=0, bi=0, bj=0;
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){
+    const s=a[i-1]===b[j-1]?match:mismatch;
+    dp[i][j]=Math.max(0, dp[i-1][j-1]+s, dp[i-1][j]+gap, dp[i][j-1]+gap);
+    if(dp[i][j]>best){best=dp[i][j];bi=i;bj=j;}
+  }
+  // traceback from best
+  let i=bi,j=bj, ra='',rb='',rm='';
+  const path=[];
+  while(i>0&&j>0&&dp[i][j]>0){
+    path.unshift([i,j]);
+    const s=a[i-1]===b[j-1]?match:mismatch;
+    if(dp[i][j]===dp[i-1][j-1]+s){i--;j--;ra=a[i]+ra;rb=b[j]+rb;rm=(a[i]===b[j]?'|':':')+rm;}
+    else if(dp[i][j]===dp[i-1][j]+gap){i--;ra=a[i]+ra;rb='-'+rb;rm=' '+rm;}
+    else{j--;ra='-'+ra;rb=b[j]+rb;rm=' '+rm;}
+  }
+  path.unshift([i,j]);
+  return {dp, path, ra, rb, rm, score:best};
+}
+
+function buildLCS(a, b) {
+  const m=a.length, n=b.length;
+  const dp=Array.from({length:m+1},()=>new Array(n+1).fill(0));
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){
+    dp[i][j]=a[i-1]===b[j-1] ? dp[i-1][j-1]+1 : Math.max(dp[i-1][j],dp[i][j-1]);
+  }
+  let i=m,j=n, ra='',rb='',rm='';
+  const path=[[i,j]];
+  while(i>0&&j>0){
+    if(a[i-1]===b[j-1]){i--;j--;ra=a[i]+ra;rb=b[j]+rb;rm='|'+rm;}
+    else if(dp[i-1][j]>dp[i][j-1]){i--;ra=a[i]+ra;rb='-'+rb;rm=' '+rm;}
+    else{j--;ra='-'+ra;rb=b[j]+rb;rm=' '+rm;}
+    path.unshift([i,j]);
+  }
+  return {dp, path, ra, rb, rm, score:dp[m][n]};
+}
+
+function buildED(a, b) {
+  const m=a.length, n=b.length;
+  const dp=Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i===0?j:j===0?i:0));
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){
+    if(a[i-1]===b[j-1]) dp[i][j]=dp[i-1][j-1];
+    else dp[i][j]=1+Math.min(dp[i-1][j-1],dp[i-1][j],dp[i][j-1]);
+  }
+  let i=m,j=n, ra='',rb='',rm='';
+  const path=[[i,j]];
+  while(i>0||j>0){
+    if(i>0&&j>0&&a[i-1]===b[j-1]){i--;j--;ra=a[i]+ra;rb=b[j]+rb;rm='|'+rm;}
+    else if(i>0&&j>0&&dp[i][j]===dp[i-1][j-1]+1){i--;j--;ra=a[i]+ra;rb=b[j]+rb;rm='x'+rm;}
+    else if(i>0&&dp[i][j]===dp[i-1][j]+1){i--;ra=a[i]+ra;rb='-'+rb;rm=' '+rm;}
+    else{j--;ra='-'+ra;rb=b[j]+rb;rm=' '+rm;}
+    path.unshift([i,j]);
+  }
+  return {dp, path, ra, rb, rm, score:dp[m][n]};
+}
+
+/* ============================================================
+   MAIN RUN
+   ============================================================ */
+function run() {
+  const a = cleanSeq(document.getElementById('seqA').value);
+  const b = cleanSeq(document.getElementById('seqB').value);
+  if(!a||!b){ alert('Введите обе последовательности'); return; }
+
+  const match    = +document.getElementById('matchScore').value;
+  const mismatch = +document.getElementById('mismatchScore').value;
+  const gap      = +document.getElementById('gapScore').value;
+
+  setProgress(20,'Заполнение матрицы...');
+
+  let res;
+  if(currentAlgo==='nw') res=buildNW(a,b,match,mismatch,gap);
+  else if(currentAlgo==='sw') res=buildSW(a,b,match,mismatch,gap);
+  else if(currentAlgo==='lcs') res=buildLCS(a,b);
+  else res=buildED(a,b);
+
+  dpMatrix=res.dp; dpPath=res.path;
+  alnA=res.ra; alnB=res.rb; alnMid=res.rm;
+
+  setProgress(70,'Обратное прослеживание...');
+
+  const stats = calcStats(res.ra, res.rb, res.rm, res.score);
+  updateStatsBar(stats);
+  renderAlignment(res.ra, res.rb, res.rm);
+  renderTextAlignment(res.ra, res.rb, res.rm);
+  renderFasta(res.ra, res.rb);
+  renderMatrix();
+  renderPositionHistogram(res.ra, res.rb);
+  renderDotplot();
+
+  // session
+  sessionRuns++;
+  if(res.score>sessionBest) sessionBest=res.score;
+  document.getElementById('sess-runs').textContent=sessionRuns;
+  document.getElementById('sess-best').textContent=sessionBest;
+
+  // history
+  addHistory(a,b,res.score,currentAlgo.toUpperCase());
+
+  setProgress(100,'Выполнено');
+  setTimeout(()=>{setProgress(0,'Готов к запуску')},1500);
+}
+
+/* ============================================================
+   STATS
+   ============================================================ */
+function calcStats(ra, rb, rm, score) {
+  let matches=0, mismatches=0, gaps=0;
+  for(let i=0;i<rm.length;i++){
+    if(rm[i]==='|') matches++;
+    else if(ra[i]==='-'||rb[i]==='-') gaps++;
+    else mismatches++;
+  }
+  const identity = rm.length ? Math.round(100*matches/rm.length) : 0;
+  return {score, matches, mismatches, gaps, identity, length:rm.length};
+}
+
+function updateStatsBar(s) {
+  document.getElementById('sv-score').textContent       = s.score;
+  document.getElementById('sv-matches').textContent     = s.matches;
+  document.getElementById('sv-mismatches').textContent  = s.mismatches;
+  document.getElementById('sv-gaps').textContent        = s.gaps;
+  document.getElementById('sv-identity').textContent    = s.identity+'%';
+  document.getElementById('sv-length').textContent      = s.length;
+}
+
+/* ============================================================
+   ALIGNMENT RENDER
+   ============================================================ */
+function renderAlignment(ra, rb, rm) {
+  const wrap=document.getElementById('alnDisplay');
+  const CHUNK=60;
+  let html='';
+  for(let start=0;start<ra.length;start+=CHUNK){
+    const sa=ra.slice(start,start+CHUNK);
+    const sb=rb.slice(start,start+CHUNK);
+    const sm=rm.slice(start,start+CHUNK);
+    html+=`<div class="alignment-row"><span class="aln-label">A</span><div class="aln-seq">`+
+      [...sa].map((c,i)=>{
+        const mid=sm[i];
+        const cls=c==='-'||sb[i]==='-'?'has-gap':mid==='|'?'match':'mismatch';
+        return `<div class="nt ${c} ${cls}">${c}</div>`;
+      }).join('')+`</div></div>`;
+    html+=`<div class="aln-mid">`+
+      [...sm].map(c=>`<div class="mid-char ${c===':'||c==='x'?'mis':c===' '?'gap':''}">${c==='|'?'│':c==='x'?'✗':c===' '?'·':'│'}</div>`).join('')+`</div>`;
+    html+=`<div class="alignment-row"><span class="aln-label">B</span><div class="aln-seq">`+
+      [...sb].map((c,i)=>{
+        const mid=sm[i];
+        const cls=c==='-'||sa[i]==='-'?'has-gap':mid==='|'?'match':'mismatch';
+        return `<div class="nt ${c} ${cls}">${c}</div>`;
+      }).join('')+`</div></div>`;
+    html+=`<div style="height:10px"></div>`;
+  }
+  wrap.innerHTML=html;
+}
+
+function renderTextAlignment(ra, rb, rm) {
+  const CHUNK=60;
+  let txt='';
+  for(let start=0;start<ra.length;start+=CHUNK){
+    const pos=(start+1).toString().padStart(4,' ');
+    txt+=`SeqA ${pos}  ${ra.slice(start,start+CHUNK)}\n`;
+    txt+=`          ${rm.slice(start,start+CHUNK)}\n`;
+    txt+=`SeqB ${pos}  ${rb.slice(start,start+CHUNK)}\n\n`;
+  }
+  document.getElementById('alnText').textContent=txt;
+}
+
+function renderFasta(ra, rb) {
+  document.getElementById('alnFasta').textContent=
+    `>SeqA_aligned\n${ra}\n\n>SeqB_aligned\n${rb}`;
+}
+
+/* ============================================================
+   MATRIX RENDER
+   ============================================================ */
+function renderMatrix() {
+  const wrap=document.getElementById('matrixWrap');
+  if(!dpMatrix.length){ wrap.innerHTML='<div class="empty-state">матрица появится после запуска</div>'; return; }
+
+  const showDir=document.getElementById('matrixView').value==='direction';
+  const showPath=document.getElementById('showPath').checked;
+
+  const pathSet=new Set(dpPath.map(([r,c])=>`${r},${c}`));
+  const a = cleanSeq(document.getElementById('seqA').value);
+  const b = cleanSeq(document.getElementById('seqB').value);
+  const m=dpMatrix.length-1, n=dpMatrix[0].length-1;
+
+  // heat map
+  let minV=Infinity, maxV=-Infinity;
+  for(let i=0;i<=m;i++) for(let j=0;j<=n;j++){
+    minV=Math.min(minV,dpMatrix[i][j]);
+    maxV=Math.max(maxV,dpMatrix[i][j]);
+  }
+
+  let html='<table class="matrix-table"><thead><tr><th></th><th>—</th>';
+  for(let j=0;j<b.length;j++) html+=`<th style="color:${ntColor(b[j])}">${b[j]}</th>`;
+  html+='</tr></thead><tbody>';
+
+  for(let i=0;i<=m;i++){
+    html+=`<tr><th style="color:${i>0?ntColor(a[i-1]):'var(--muted)'}">${i===0?'—':a[i-1]}</th>`;
+    for(let j=0;j<=n;j++){
+      const v=dpMatrix[i][j];
+      const isPath=showPath&&pathSet.has(`${i},${j}`);
+      const t=(maxV===minV)?0.5:(v-minV)/(maxV-minV);
+      const bg=isPath?'':`rgba(0,212,170,${t*0.3})`;
+      const cls=isPath?'cell-path':'';
+      const display=showDir?arrow(i,j,a,b):v;
+      html+=`<td class="${cls}" style="background:${bg}" title="${i},${j}=${v}">${display}</td>`;
+    }
+    html+='</tr>';
+  }
+  html+='</tbody></table>';
+  wrap.innerHTML=html;
+}
+
+function arrow(i,j,a,b){
+  if(i===0&&j===0) return '·';
+  if(i===0) return '←';
+  if(j===0) return '↑';
+  const v=dpMatrix[i][j];
+  const match=+document.getElementById('matchScore').value;
+  const mismatch=+document.getElementById('mismatchScore').value;
+  const gap=+document.getElementById('gapScore').value;
+  const s=a[i-1]===b[j-1]?match:mismatch;
+  if(v===dpMatrix[i-1][j-1]+s) return '↖';
+  if(v===dpMatrix[i-1][j]+gap) return '↑';
+  return '←';
+}
+
+function ntColor(c){ return {A:'#4ade80',T:'#f87171',G:'#60a5fa',C:'#fbbf24'}[c]||'var(--muted)'; }
+
+/* ============================================================
+   POSITION HISTOGRAM
+   ============================================================ */
+function renderPositionHistogram(ra, rb) {
+  const wrap=document.getElementById('posHist');
+  if(!ra){ wrap.innerHTML='<div class="empty-state" style="width:100%;font-size:.7rem;padding:10px">нет данных</div>'; return; }
+  let html='';
+  const CHUNK=80;
+  for(let i=0;i<Math.min(ra.length,CHUNK);i++){
+    const match=ra[i]===rb[i]&&ra[i]!=='-';
+    const gap=ra[i]==='-'||rb[i]==='-';
+    const h=match?100:gap?30:60;
+    const col=match?'var(--accent)':gap?'var(--accent2)':'var(--danger)';
+    const tip=`${i+1}: ${ra[i]}↔${rb[i]} ${match?'совпадение':gap?'пробел':'несовпадение'}`;
+    html+=`<div class="hist-bar" style="height:${h}%;background:${col};opacity:.8" data-tip="${tip}"></div>`;
+  }
+  wrap.innerHTML=html;
+}
+
+/* ============================================================
+   DOT PLOT
+   ============================================================ */
+function renderDotplot() {
+  const a = cleanSeq(document.getElementById('seqA').value);
+  const b = cleanSeq(document.getElementById('seqB').value);
+  const canvas=document.getElementById('dotCanvas');
+  if(!a||!b){ canvas.width=0; return; }
+
+  const w=parseInt(document.getElementById('dotWindow').value)||1;
+  const t=parseInt(document.getElementById('dotThresh').value)||1;
+
+  const CELL=Math.max(6,Math.min(20,Math.floor(600/Math.max(a.length,b.length))));
+  const W=a.length*CELL+40, H=b.length*CELL+40;
+  canvas.width=W; canvas.height=H;
+  canvas.style.width=Math.min(W,document.querySelector('main').offsetWidth-48)+'px';
+  canvas.style.height='auto';
+
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#111827'; ctx.fillRect(0,0,W,H);
+
+  // axes
+  ctx.fillStyle='#64748b';
+  ctx.font=`${Math.max(8,CELL-4)}px "Space Mono"`;
+  for(let i=0;i<a.length;i++){
+    ctx.fillStyle=ntColor(a[i]);
+    ctx.fillText(a[i],40+i*CELL+CELL/4,16);
+  }
+  for(let j=0;j<b.length;j++){
+    ctx.fillStyle=ntColor(b[j]);
+    ctx.fillText(b[j],4,40+j*CELL+CELL*.75);
+  }
+
+  // dots
+  for(let i=0;i<=a.length-w;i++){
+    for(let j=0;j<=b.length-w;j++){
+      let matches=0;
+      for(let k=0;k<w;k++) if(a[i+k]===b[j+k]) matches++;
+      if(matches>=t){
+        const gradient=matches/w;
+        ctx.fillStyle=`rgba(0,212,170,${0.3+gradient*0.7})`;
+        ctx.fillRect(40+i*CELL+1, 40+j*CELL+1, CELL-2, CELL-2);
+      }
+    }
+  }
+
+  // grid
+  ctx.strokeStyle='#1e3a5f22';
+  ctx.lineWidth=1;
+  for(let i=0;i<=a.length;i++){ ctx.beginPath();ctx.moveTo(40+i*CELL,40);ctx.lineTo(40+i*CELL,40+b.length*CELL);ctx.stroke(); }
+  for(let j=0;j<=b.length;j++){ ctx.beginPath();ctx.moveTo(40,40+j*CELL);ctx.lineTo(40+a.length*CELL,40+j*CELL);ctx.stroke(); }
+}
+
+/* ============================================================
+   HISTORY
+   ============================================================ */
+function addHistory(a,b,score,algo) {
+  history.unshift({a,b,score,algo,time:new Date().toLocaleTimeString()});
+  if(history.length>20) history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const el=document.getElementById('historyList');
+  if(!history.length){ el.innerHTML='<div class="empty-state" style="padding:20px">История пуста</div>'; return; }
+  el.innerHTML=history.map((h,i)=>`
+    <div class="hist-item" onclick="loadFromHistory(${i})">
+      <div>
+        <div class="hi-seqs">${h.a.length>10?h.a.slice(0,10)+'…':h.a} ↔ ${h.b.length>10?h.b.slice(0,10)+'…':h.b}</div>
+        <div style="color:var(--muted);font-size:.6rem;margin-top:2px">${h.algo} · ${h.time}</div>
+      </div>
+      <div class="hi-score">${h.score}</div>
+    </div>
+  `).join('');
+}
+
+function loadFromHistory(i) {
+  const h=history[i];
+  document.getElementById('seqA').value=h.a;
+  document.getElementById('seqB').value=h.b;
+  onSeqChange();
+  run();
+}
+
+function clearHistory() {
+  history=[];
+  renderHistory();
+}
+
+function exportHistory() {
+  if(!history.length){ alert('История пуста'); return; }
+  const csv='SeqA,SeqB,Score,Algorithm,Time\n'+
+    history.map(h=>`${h.a},${h.b},${h.score},${h.algo},${h.time}`).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='dna_alignment_history.csv';
+  a.click();
+}
+
+/* ============================================================
+   MISC CONTROLS
+   ============================================================ */
+function generateRandom() {
+  const n1=Math.floor(Math.random()*10)+8;
+  const n2=Math.floor(Math.random()*10)+8;
+  const bases='ATGC';
+  const gen=n=>Array.from({length:n},()=>bases[Math.floor(Math.random()*4)]).join('');
+  let a=gen(n1), b=gen(n2);
+  // add some similarity
+  b=[...b].map((c,i)=>i<a.length&&Math.random()<.6?a[i]:c).join('');
+  document.getElementById('seqA').value=a;
+  document.getElementById('seqB').value=b;
+  onSeqChange();
+}
+
+function loadPreset() {
+  const p=PRESETS[presetIdx%PRESETS.length];
+  presetIdx++;
+  document.getElementById('seqA').value=p.a;
+  document.getElementById('seqB').value=p.b;
+  onSeqChange();
+}
+
+function clearAll() {
+  document.getElementById('seqA').value='';
+  document.getElementById('seqB').value='';
+  document.getElementById('alnDisplay').innerHTML='<div class="empty-state"><div class="big">🧬</div>Запустите выравнивание для просмотра результата</div>';
+  document.getElementById('alnText').textContent='';
+  document.getElementById('alnFasta').textContent='';
+  document.getElementById('matrixWrap').innerHTML='<div class="empty-state">матрица появится после запуска</div>';
+  document.getElementById('posHist').innerHTML='<div class="empty-state" style="width:100%;font-size:.7rem;padding:10px">нет данных</div>';
+  ['sv-score','sv-matches','sv-mismatches','sv-gaps','sv-identity','sv-length'].forEach(id=>document.getElementById(id).textContent='—');
+  onSeqChange();
+  dpMatrix=[]; dpPath=[];
+}
+
+function loadSubstMatrix() {
+  const v=document.getElementById('substMatrix').value;
+  if(v==='dnafull'){
+    document.getElementById('matchScore').value=5;
+    document.getElementById('mismatchScore').value=-4;
+    document.getElementById('gapScore').value=-5;
+  } else if(v==='identity'){
+    document.getElementById('matchScore').value=2;
+    document.getElementById('mismatchScore').value=-1;
+    document.getElementById('gapScore').value=-2;
+  }
+}
+
+function copyFasta() {
+  navigator.clipboard.writeText(document.getElementById('alnFasta').textContent)
+    .then(()=>alert('FASTA скопирован в буфер обмена'));
+}
+
+function setProgress(pct, label) {
+  document.getElementById('progressFill').style.width=pct+'%';
+  document.getElementById('progressLabel').textContent=label;
+}
+
+function switchTab(tab, el) {
+  activeTab=tab;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  ['visual','text','fasta'].forEach(t=>{
+    const el=document.getElementById('tab-'+t);
+    if(el) el.style.display=t===tab?'':'none';
+  });
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+onSeqChange();
+</script>
+</body>
+</html>
